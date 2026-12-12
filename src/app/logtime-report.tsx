@@ -44,7 +44,8 @@ export default function LogtimeReport({ result, locale, onRefresh, requirements 
     </div>
     {result.totalMilliseconds === 0 && <div className="zero-state" role="status"><Icon name="clock" /><div><h3>{t.noTime}</h3><p>{t.noTimeHint}</p></div></div>}
     <div className="report-columns">
-      <MonthChart months={result.months} locale={locale} currentMonth={snapshotMonth} onActiveMonthChange={setActiveMonth} />
+      <MonthChart months={result.months} locale={locale} currentMonth={snapshotMonth} onActiveMonthChange={setActiveMonth}
+        carried={requirements && Object.fromEntries(Object.values(requirements.byMonth).map(item => [item.month, item.carriedIn]))} />
       <section className="month-list" data-short={result.months.length <= 3} aria-labelledby="breakdown-title">
         <div className="section-heading"><h2 id="breakdown-title">{t.breakdown}</h2><span>{result.months.length} {result.months.length === 1 ? t.monthCount : t.monthsCount}</span></div>
         <div className="month-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={t.scrollMonths}>

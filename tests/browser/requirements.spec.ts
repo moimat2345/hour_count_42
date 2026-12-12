@@ -85,7 +85,7 @@ test("each month shows its requirement and carry-over", async ({ page, context }
   await expect(december.locator(".requirement-badge")).toHaveAttribute("data-status", "inProgress");
   await expect(december.locator(".requirement-count")).toContainText("50");
   await expect(december.locator(".requirement-note")).toHaveText("Includes 10 h from November. 50 h to go.");
-  await expect(page.locator('.chart-column[data-current="true"] .chart-value')).toHaveText("40 h so far");
+  await expect(page.locator('.chart-column[data-current="true"] .chart-value')).toHaveText("50 h so far");
   await expect(page.locator(".chart-column[data-current]")).toHaveCount(1);
   await expect(page.locator(".chart-scale > span")).toHaveText(["150 h", "125 h", "100 h", "75 h", "50 h", "25 h", "0 h"]);
   await expect(page.locator(".chart-guides > i")).toHaveCount(7);
@@ -199,4 +199,33 @@ test("only the field with the mistake is marked invalid", async ({ page, context
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByLabel("Hours", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(form.getByLabel("Minutes", { exact: true })).toHaveAttribute("aria-invalid", "false");
+});
+
+test("the chart stacks hours from the month before and can hide them", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  const toggle = page.getByRole("switch", { name: "Carried-over hours", exact: true });
+  await expect(toggle).toBeChecked();
+  await expect(page.locator(".chart-carried")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "November 2026: 80 h 00 min", exact: true }).locator(".chart-carried")).toHaveCount(1);
+  await page.getByRole("button", { name: "November 2026: 80 h 00 min", exact: true }).hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip.locator(".duration")).toHaveText("110 h 00 min");
+  await expect(tooltip).toContainText("80 h 00 min on site");
+  await expect(tooltip).toContainText("+ 30 h 00 min from October");
+  await page.mouse.move(0, 0);
+  await toggle.uncheck();
+  await expect(page.locator(".chart-carried")).toHaveCount(0);
+  await expect(page.locator('.chart-column[data-current="true"] .chart-value')).toHaveText("40 h so far");
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Carried-over hours", exact: true })).not.toBeChecked();
+  await expect(page.locator(".chart-carried")).toHaveCount(0);
+  await page.getByRole("button", { name: "Français", exact: true }).click();
+  await page.getByRole("switch", { name: "Heures reportées", exact: true }).check();
+  await page.getByRole("button", { name: "novembre 2026: 80 h 00 min", exact: true }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("+ 30 h 00 min reportées d’octobre");
+  await page.getByRole("searchbox").fill("other-user");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("20 h 00 min");
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.locator(".chart-carried")).toHaveCount(0);
 });

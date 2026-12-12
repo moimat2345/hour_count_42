@@ -197,3 +197,22 @@ test("reveals a month's exact minutes on touch and dismisses the value outside t
   await noOverflow(page);
   await context.close();
 });
+
+test("a resting mouse does not take over the month chosen with the keyboard", async ({ page, context }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.addInitScript(() => localStorage.setItem("logtime42_start_month", "2025-12"));
+  await page.route("**/api/logtime?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: fixture(params.get("timezone")!, params.get("start")!) });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "November 2026: 0 h 59 min", exact: true }).focus();
+  const box = (await page.getByRole("tooltip").boundingBox())!;
+  // The pointer rests where the tooltip is; when the tooltip moves away, a column ends up under it without any movement.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press("Home");
+  await expect(page.locator(".chart-column").first()).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("tooltip")).toContainText("December 2025");
+});

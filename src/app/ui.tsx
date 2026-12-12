@@ -23,6 +23,8 @@ export function Icon({ name, className = "" }: { name: "search" | "refresh" | "c
   return <svg className={`icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
+export const durationText = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+
 export function Duration({ minutes, large = false }: { minutes: number; large?: boolean }) {
   return <span className={`duration${large ? " total-duration" : ""}`}>
     <span className="duration-part">{Math.floor(minutes / 60)}<span className="duration-unit"> h </span></span>
