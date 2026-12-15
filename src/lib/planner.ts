@@ -6,7 +6,8 @@ export type PlanDay = {
   day: number;
   weekday: number;
   today: boolean;
-  kind: "past" | "off" | "campus";
+  // "done": a campus day after the date your own pace finishes the month.
+  kind: "past" | "off" | "campus" | "done";
   minutes: number;
 };
 
@@ -14,7 +15,7 @@ export function adjacentMonth(month: string, offset: number): string {
   return Temporal.PlainYearMonth.from(month).add({ months: offset }).toString();
 }
 
-export function buildSchedule(month: string, settings: PlanSettings, recorded: number, timeZone: string, now: Date) {
+export function buildSchedule(month: string, settings: PlanSettings, recorded: number, timeZone: string, now: Date, loggedToday = 0) {
   const first = Temporal.PlainDate.from(`${month}-01`);
   const today = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(timeZone).toPlainDate();
   const remaining = Math.max(0, settings.targetMinutes - recorded);
@@ -39,6 +40,19 @@ export function buildSchedule(month: string, settings: PlanSettings, recorded: n
     }
   }
 
+  if (settings.dailyMinutes) {
+    // Your own pace: fill campus days in date order until nothing is left. Today only gets what is
+    // left of your pace after the time already logged today (that time is already in `recorded`).
+    let left = remaining, finish: string | undefined;
+    for (const { day } of slots) {
+      if (left === 0) { day.kind = "done"; continue; }
+      day.minutes = Math.min(day.today ? Math.max(0, settings.dailyMinutes - loggedToday) : settings.dailyMinutes, left);
+      left -= day.minutes;
+      if (left === 0) finish = day.date;
+    }
+    return { remaining, campusDays: slots.length, unallocated: left, finish, weeks: weeks.filter(week => week.some(day => day.kind !== "past")) };
+  }
+
   // Fill shorter days first if the equal share would exceed the time left in them.
   // For the remaining dates, give spare whole minutes to the earliest dates.
   const shortestFirst = slots.sort((a, b) => a.capacity - b.capacity);
@@ -58,5 +72,5 @@ export function buildSchedule(month: string, settings: PlanSettings, recorded: n
     available.forEach(({ day }, i) => { day.minutes = share + (i < extra ? 1 : 0); });
     unallocated = 0;
   }
-  return { remaining, campusDays: slots.length, unallocated, weeks: weeks.filter(week => week.some(day => day.kind !== "past")) };
+  return { remaining, campusDays: slots.length, unallocated, finish: undefined as string | undefined, weeks: weeks.filter(week => week.some(day => day.kind !== "past")) };
 }

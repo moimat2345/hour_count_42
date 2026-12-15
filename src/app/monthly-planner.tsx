@@ -17,7 +17,7 @@ import { usePlanBook } from "./use-plan-book";
 import { Icon, monthLabel } from "./ui";
 
 type Progress = { key: string } & (
-  { minutes: number; asOf: string; months: MonthTotal[] } | { error: ApiErrorCode }
+  { minutes: number; asOf: string; months: MonthTotal[]; today: number } | { error: ApiErrorCode }
 );
 
 function useRecordedMinutes(userId: number, timeZone: string, month: string, refresh: number) {
@@ -46,7 +46,8 @@ function useRecordedMinutes(userId: number, timeZone: string, month: string, ref
             !row || !Number.isSafeInteger(row.minutes) || row.minutes < 0 || !Number.isFinite(Date.parse(report.asOf))) {
           throw new Error("Invalid monthly logtime");
         }
-        setResult({ key, minutes: row.minutes, asOf: report.asOf, months: report.months });
+        const today = Number.isFinite(report.todayMilliseconds) ? Math.floor(report.todayMilliseconds / 60_000) : 0;
+        setResult({ key, minutes: row.minutes, asOf: report.asOf, months: report.months, today });
       } catch { if (!controller.signal.aborted) setResult({ key, error: "load" }); }
     }
     void load();
@@ -126,7 +127,7 @@ export default function MonthlyPlanner({ userId, login, locale, theme }: {
       </div>
       {settings && now ? <div className="plan-layout">
         <PlanEditor key={month} settings={settings} locale={locale} onSave={save} />
-        {recorded !== null ? <PlanSchedule locale={locale} month={month} settings={settings} recorded={recorded} carriedIn={carriedIn} timeZone={timeZone} now={now}
+        {recorded !== null ? <PlanSchedule locale={locale} month={month} settings={settings} recorded={recorded} carriedIn={carriedIn} loggedToday={isCurrent && progress && "today" in progress ? progress.today : 0} timeZone={timeZone} now={now}
           asOf={isCurrent && progress && "asOf" in progress ? progress.asOf : undefined} onRefresh={() => setRefresh(n => n + 1)} /> :
           progress && "error" in progress ? <div className="plan-placeholder error-panel" role="alert">
             <Icon name="info" /><h2>{common.errorTitle}</h2><p>{common.apiErrors[progress.error]}</p>

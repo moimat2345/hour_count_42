@@ -18,16 +18,22 @@ export default function PlanEditor({ settings, locale, onSave }: {
   const [hours, setHours] = useState(String(Math.floor(settings.targetMinutes / 60)));
   const [minutes, setMinutes] = useState(String(settings.targetMinutes % 60));
   const [weekdays, setWeekdays] = useState(settings.weekdays);
+  const paceText = (daily?: number) => daily ? [String(Math.floor(daily / 60)), String(daily % 60)] : ["", ""];
+  const [paceHours, setPaceHours] = useState(paceText(settings.dailyMinutes)[0]);
+  const [paceMinutes, setPaceMinutes] = useState(paceText(settings.dailyMinutes)[1]);
   const [future, setFuture] = useState(false);
-  const [feedback, setFeedback] = useState<"saved" | "temporary" | "invalidTarget" | null>(null);
+  const [feedback, setFeedback] = useState<"saved" | "temporary" | "invalidTarget" | "invalidPace" | null>(null);
   const changed = future || hours !== String(Math.floor(settings.targetMinutes / 60)) ||
-    minutes !== String(settings.targetMinutes % 60) || weekdays.join() !== settings.weekdays.join();
+    minutes !== String(settings.targetMinutes % 60) || weekdays.join() !== settings.weekdays.join() ||
+    paceHours !== paceText(settings.dailyMinutes)[0] || paceMinutes !== paceText(settings.dailyMinutes)[1];
   const shortDays = weekdayNames(locale, "short"), longDays = weekdayNames(locale, "long");
 
   useEffect(() => {
     setHours(String(Math.floor(settings.targetMinutes / 60)));
     setMinutes(String(settings.targetMinutes % 60));
     setWeekdays(settings.weekdays);
+    setPaceHours(paceText(settings.dailyMinutes)[0]);
+    setPaceMinutes(paceText(settings.dailyMinutes)[1]);
   }, [settings]);
 
   function save(event: FormEvent) {
@@ -37,7 +43,13 @@ export default function PlanEditor({ settings, locale, onSave }: {
       setFeedback("invalidTarget");
       return;
     }
-    const stored = onSave({ targetMinutes, weekdays }, future);
+    // An empty pace (or 0) keeps the even spread.
+    if (![paceHours, paceMinutes].every(value => /^\d*$/.test(value)) || Number(paceMinutes) > 59) {
+      setFeedback("invalidPace");
+      return;
+    }
+    const dailyMinutes = Number(paceHours) * 60 + Number(paceMinutes);
+    const stored = onSave({ targetMinutes, weekdays, ...(dailyMinutes > 0 ? { dailyMinutes } : {}) }, future);
     setFuture(false);
     setFeedback(stored ? "saved" : "temporary");
   }
@@ -49,6 +61,13 @@ export default function PlanEditor({ settings, locale, onSave }: {
         <label>{t.hours}<input type="number" min="0" step="1" required value={hours} onChange={e => setHours(e.target.value)} /></label>
         <label>{t.minutes}<input type="number" min="0" max="59" step="1" required value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
       </div>
+    </fieldset>
+    <fieldset aria-describedby="pace-hint"><legend>{t.pace}</legend>
+      <div className="plan-target">
+        <span className="plan-pace-field"><span aria-hidden="true">{t.hours}</span><input aria-label={t.paceHours} type="number" min="0" step="1" inputMode="numeric" value={paceHours} onChange={e => setPaceHours(e.target.value)} /></span>
+        <span className="plan-pace-field"><span aria-hidden="true">{t.minutes}</span><input aria-label={t.paceMinutes} type="number" min="0" max="59" step="1" inputMode="numeric" value={paceMinutes} onChange={e => setPaceMinutes(e.target.value)} /></span>
+      </div>
+      <p id="pace-hint" className="plan-hint">{t.paceHint}</p>
     </fieldset>
     <fieldset><legend>{t.weekdays}</legend>
       <div className="plan-weekdays">{WEEKDAYS.map((day, i) => <label key={day}>

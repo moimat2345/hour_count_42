@@ -10,7 +10,7 @@ async function signIn(context: BrowserContext) {
   await context.addCookies([{ name: "logtime42_session", value, domain: "127.0.0.1", path: "/", httpOnly: true }]);
 }
 
-async function mockLogtime(page: Page, startMonth: string) {
+async function mockLogtime(page: Page, startMonth: string, todayHours = 0) {
   await page.clock.setFixedTime(new Date(asOf));
   await page.addInitScript(start => {
     localStorage.setItem("logtime42_timezone", "Asia/Bangkok");
@@ -32,7 +32,7 @@ async function mockLogtime(page: Page, startMonth: string) {
     return route.fulfill({ json: {
       user: peer ? { id: 88, login: "other-user" } : { id: 42, login: "student42" },
       startMonth: start, months, totalMinutes, totalMilliseconds: totalMinutes * 60_000, asOf,
-      timeZone: params.get("timezone"), hasActiveSession: false,
+      timeZone: params.get("timezone"), hasActiveSession: false, todayMilliseconds: peer ? 0 : todayHours * 3_600_000,
     } });
   });
   return requests;
@@ -228,4 +228,53 @@ test("the chart stacks hours from the month before and can hide them", async ({ 
   await expect(page.getByRole("region", { name: "Total", exact: true })).toContainText("20 h 00 min");
   await expect(page.getByRole("switch")).toHaveCount(0);
   await expect(page.locator(".chart-carried")).toHaveCount(0);
+});
+
+test("the planner follows your own pace and says when you will be done", async ({ page, context }) => {
+  await openOwnReport(page, context);
+  await page.getByRole("link", { name: "Monthly planner" }).click();
+  await expect(page.locator(".plan-metrics")).toContainText("50 h 00 min");
+  const pace = { hours: page.getByLabel("Hours per day", { exact: true }), minutes: page.getByLabel("Minutes per day", { exact: true }) };
+  await expect(pace.hours).toHaveValue("");
+  await pace.hours.fill("7");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.locator(".plan-pace")).toHaveText("At 7 h a day, you’ll be done on Thursday 24 December.");
+  const day = (date: string) => page.locator(".plan-day").filter({ has: page.locator(`time[datetime="${date}"]`) });
+  await expect(day("2026-12-15")).toContainText("7 h 00 min");
+  await expect(day("2026-12-24")).toContainText("1 h 00 min");
+  await expect(day("2026-12-25")).toContainText("Done");
+  await page.reload();
+  await expect(pace.hours).toHaveValue("7");
+  await expect(page.locator(".plan-pace")).toHaveText("At 7 h a day, you’ll be done on Thursday 24 December.");
+  await pace.hours.fill("2");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.locator(".plan-pace")).toHaveText("At 2 h a day, you’ll still be 24 h short on Thursday 31 December.");
+  await pace.hours.fill("1");
+  await pace.minutes.fill("60");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  // Like the required-hours fields, the browser refuses minutes above 59 before anything is saved.
+  expect(await pace.minutes.evaluate(input => (input as HTMLInputElement).validity.valid)).toBe(false);
+  await expect(page.locator(".plan-pace")).toHaveText("At 2 h a day, you’ll still be 24 h short on Thursday 31 December.");
+  await pace.hours.fill("");
+  await pace.minutes.fill("");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.locator(".plan-pace")).toHaveCount(0);
+  await expect(day("2026-12-25")).not.toContainText("Done");
+  await page.getByRole("button", { name: "Français", exact: true }).click();
+  await page.getByLabel("Heures par jour", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator(".plan-pace")).toHaveText("À 7 h par jour, tu auras fini le jeudi 24 décembre.");
+});
+
+test("today's plan is your pace minus what you already logged today", async ({ page, context }) => {
+  await signIn(context);
+  await mockLogtime(page, "2026-09", 5);
+  await page.goto("/?view=planner");
+  await page.getByLabel("Hours per day", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  const day = (date: string) => page.locator(".plan-day").filter({ has: page.locator(`time[datetime="${date}"]`) });
+  await expect(day("2026-12-15")).toContainText("2 h 00 min");
+  await expect(day("2026-12-16")).toContainText("7 h 00 min");
+  await expect(day("2026-12-24")).toContainText("6 h 00 min");
+  await expect(page.locator(".plan-pace")).toHaveText("At 7 h a day, you’ll be done on Thursday 24 December.");
 });

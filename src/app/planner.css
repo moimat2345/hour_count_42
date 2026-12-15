@@ -13,7 +13,8 @@
 .plan-settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .plan-settings legend { padding: 0; margin-bottom: 8px; font-size: .875rem; font-weight: 600; }
 .plan-target { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.plan-target label { display: flex; flex-direction: column-reverse; gap: 4px; min-width: 0; color: var(--muted); font-size: .75rem; }
+.plan-target label, .plan-pace-field { display: flex; flex-direction: column-reverse; gap: 4px; min-width: 0; color: var(--muted); font-size: .75rem; }
+.plan-hint { margin-top: 8px; color: var(--muted); font-size: .75rem; }
 .plan-target input { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--control-line); border-radius: var(--radius-control); color: var(--text); background: var(--surface-quiet); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .plan-weekdays { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .plan-weekdays label { position: relative; }
@@ -64,6 +65,7 @@
 .plan-day .duration-unit, .plan-week-total .duration-unit { color: inherit; font-size: .625rem; }
 .plan-rest { font-size: .6875rem; color: var(--muted); }
 .plan-day.past time { color: var(--muted); }
+.plan-day.done { background: var(--surface-soft); }
 .plan-cell-weekday { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .plan-placeholder { padding: 32px; color: var(--muted); font-size: .875rem; }
 

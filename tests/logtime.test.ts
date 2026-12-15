@@ -126,3 +126,12 @@ test("slicing a longer period equals calculating from the later month", () => {
   assert.deepEqual(sliceFrom(longer, "2026-12"), calculateLogtime(locations, { ...options, startMonth: "2026-12" }));
   assert.deepEqual(sliceFrom(longer, "2026-10"), longer);
 });
+
+test("time logged today counts only since local midnight, including a session still open", () => {
+  const result = calculateLogtime([
+    at("2026-12-14T15:00:00Z", "2026-12-14T18:30:00Z"), // 22:00 to 01:30 in Bangkok: 1 h 30 min falls on the 15th
+    at("2026-12-15T02:00:00Z", "2026-12-15T03:00:00Z"), // 09:00 to 10:00
+    at("2026-12-15T04:00:00Z", null),                   // 11:00, still open at 12:15
+  ], { startMonth: "2026-12", now: new Date("2026-12-15T05:15:00Z"), timeZone: "Asia/Bangkok" });
+  assert.equal(result.todayMilliseconds, (90 + 60 + 75) * 60_000);
+});

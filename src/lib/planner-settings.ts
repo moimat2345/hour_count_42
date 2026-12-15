@@ -1,6 +1,7 @@
 import { isValidStartMonth } from "./period";
 
-export type PlanSettings = { targetMinutes: number; weekdays: number[] };
+// dailyMinutes: your own pace per campus day; without it the hours left are spread evenly.
+export type PlanSettings = { targetMinutes: number; weekdays: number[]; dailyMinutes?: number };
 export type MonthPlan = { settings: PlanSettings; future?: PlanSettings };
 export type PlanBook = Record<string, MonthPlan>;
 
@@ -14,7 +15,10 @@ function readSettings(value: unknown): PlanSettings | undefined {
   const { targetMinutes, weekdays } = value;
   if (typeof targetMinutes !== "number" || !Number.isSafeInteger(targetMinutes) || targetMinutes < 0 ||
       !Array.isArray(weekdays) || !weekdays.every(day => Number.isInteger(day) && day >= 1 && day <= 7)) return;
-  return { targetMinutes, weekdays: WEEKDAYS.filter(day => weekdays.includes(day)) };
+  const settings: PlanSettings = { targetMinutes, weekdays: WEEKDAYS.filter(day => weekdays.includes(day)) };
+  const daily = "dailyMinutes" in value ? value.dailyMinutes : undefined;
+  if (typeof daily === "number" && Number.isSafeInteger(daily) && daily > 0) settings.dailyMinutes = daily;
+  return settings;
 }
 
 export function readMonthPlan(raw: string | null): MonthPlan | undefined {

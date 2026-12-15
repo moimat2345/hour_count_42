@@ -11,6 +11,8 @@ export type Logtime = {
   timeZone: string;
   asOf: string;
   hasActiveSession: boolean;
+  // Time logged since local midnight, for the planner's daily pace.
+  todayMilliseconds: number;
 };
 
 export function startOfTracking(timeZone: string, startMonth = START_MONTH): number {
@@ -69,7 +71,9 @@ export function calculateLogtime(
     month = nextMonth;
   }
   const totalMilliseconds = months.reduce((sum, month) => sum + month.milliseconds, 0);
-  return { months, startMonth, totalMilliseconds, totalMinutes: Math.floor(totalMilliseconds / 60_000), timeZone, asOf: now.toISOString(), hasActiveSession };
+  const todayStart = Temporal.Instant.fromEpochMilliseconds(end).toZonedDateTimeISO(timeZone).toPlainDate().toZonedDateTime(timeZone).epochMilliseconds;
+  const todayMilliseconds = merged.reduce((sum, [from, until]) => sum + Math.max(0, Math.min(until, end) - Math.max(from, todayStart)), 0);
+  return { months, startMonth, totalMilliseconds, totalMinutes: Math.floor(totalMilliseconds / 60_000), timeZone, asOf: now.toISOString(), hasActiveSession, todayMilliseconds };
 }
 
 /** The same result as calculating from a later start month: totals add the exact milliseconds of the kept months. */
